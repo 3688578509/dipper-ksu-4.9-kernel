@@ -1,4 +1,4 @@
-name: Build dipper KernelSU 0.9.5 ramdisk-boot kernel v28
+name: Build dipper KernelSU 0.9.5 debug_ramdisk kernel v29
 
 on:
   workflow_dispatch:
@@ -49,7 +49,7 @@ jobs:
             printf '#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif\n' | cat - core/init.c > /tmp/i && mv /tmp/i core/init.c
           fi
           grep -rl "nofault" . 2>/dev/null | xargs -r sed -i "s/strncpy_from_user_nofault/strncpy_from_user/g; s/copy_from_user_nofault/copy_from_user/g" || true
-          grep -rl "/data/adb/ksud" . 2>/dev/null | xargs -r sed -i "s#/data/adb/ksud#/sbin/ksud#g" || true
+          grep -rl "/data/adb/ksud" . 2>/dev/null | xargs -r sed -i "s#/data/adb/ksud#/debug_ramdisk/ksud#g" || true
           echo "--- ksud path replaced ---"
           grep -rn "/sbin/ksud" . 2>/dev/null | head -8 || true
           echo "--- patched ---"
