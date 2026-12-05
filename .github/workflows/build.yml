@@ -1,4 +1,4 @@
-name: Build dipper KernelSU kernel v18
+name: Build dipper KernelSU kernel v19
 
 on:
   workflow_dispatch:
@@ -56,6 +56,26 @@ jobs:
           grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
           echo 'CONFIG_KPROBES=y' >> arch/arm64/configs/dipper_user_defconfig
           echo 'CONFIG_KSU=y' >> arch/arm64/configs/dipper_user_defconfig
+
+      - name: Add 4.9 compat headers
+        run: |
+          cd kernel
+          mkdir -p include/linux/sched
+          mk() { f=include/linux/$1; if [ ! -f "$f" ]; then printf "%s\n" "$2" "$3" "$4" > "$f"; fi; }
+          mk compiler_types.h "#ifndef _LINUX_COMPILER_TYPES_H" "#define _LINUX_COMPILER_TYPES_H" "#include <linux/compiler.h>"
+          printf "#endif\n" >> include/linux/compiler_types.h
+          mk minmax.h "#ifndef _LINUX_MINMAX_H" "#define _LINUX_MINMAX_H" "#include <linux/kernel.h>"
+          printf "#endif\n" >> include/linux/minmax.h
+          mk build_bug.h "#ifndef _LINUX_BUILD_BUG_H" "#define _LINUX_BUILD_BUG_H" "#include <linux/bug.h>"
+          printf "#endif\n" >> include/linux/build_bug.h
+          mk pgtable.h "#ifndef _LINUX_PGTABLE_H" "#define _LINUX_PGTABLE_H" "#include <asm/pgtable.h>"
+          printf "#endif\n" >> include/linux/pgtable.h
+          mk set_memory.h "#ifndef _LINUX_SET_MEMORY_H" "#define _LINUX_SET_MEMORY_H" "#include <asm/set_memory.h>"
+          printf "#endif\n" >> include/linux/set_memory.h
+          mk umh.h "#ifndef _LINUX_UMH_H" "#define _LINUX_UMH_H" "#include <linux/kmod.h>"
+          printf "#endif\n" >> include/linux/umh.h
+          if [ ! -f include/linux/sched/task_stack.h ]; then printf "#ifndef _LINUX_SCHED_TASK_STACK_H\n#define _LINUX_SCHED_TASK_STACK_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/task_stack.h; fi
+          ls include/linux/pgtable.h include/linux/sched/task_stack.h
 
       - name: Build kernel with GCC
         run: |
