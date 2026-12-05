@@ -38,6 +38,19 @@
 
 ## 已知问题
 
+> ## ⚠️ 严重警告（2026-12-05 更新）
+>
+> **刷入本内核后，MIUI 的 vendor 内核模块会加载失败**，表现为：
+> - **WiFi 打不开**（`wlan.ko` 无法加载）
+> - **听筒/扬声器无声**（音频 vendor 模块加载失败）
+>
+> 原因：自编译内核的 `CONFIG_MODVERSIONS` 符号 CRC 与原厂内核不一致，vendor 模块拒绝加载。
+>
+> **修复**：刷回原厂 boot 即可完全恢复（WiFi、声音都会回来）。
+>
+> **结论：此内核目前仅供研究，不建议日常使用。**
+
+
 1. **KSU userspace（ksud）未集成**
    - 内核会在 `post-fs-data` / `boot-completed` 阶段尝试执行 `/data/adb/ksud`
    - 但 `/data/adb` 下的文件受 SELinux（`adb_data_file`）限制，`init` 执行被拒
