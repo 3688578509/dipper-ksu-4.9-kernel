@@ -1,4 +1,4 @@
-name: Build dipper KernelSU kernel v20
+name: Build dipper KernelSU kernel v21
 
 on:
   workflow_dispatch:
@@ -48,6 +48,7 @@ jobs:
           if [ -f hook/lsm_hook.c ]; then
             sed -i "s/hlist_for_each_entry/list_for_each_entry/g; s/hlist_entry(/list_entry(/g; s/struct hlist_head/struct list_head/g; s/struct hlist_node/struct list_head/g" hook/lsm_hook.c hook/lsm_hook.h
             sed -i "s/hook->list\.list\.pprev/hook->list.list.prev/g; s/head->first/head->next/g" hook/lsm_hook.c
+            sed -i "s#hook->list.list.prev = &head->next;#hook->list.list.prev = NULL;#" hook/lsm_hook.c
             sed -i "/hook->list\.lsm/d" hook/lsm_hook.c
             grep -n "hlist\|pprev\|->lsm" hook/lsm_hook.c | head -10 || true
           fi
