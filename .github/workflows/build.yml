@@ -1,4 +1,4 @@
-name: Build dipper KernelSU kernel v24
+name: Build dipper KernelSU kernel v25
 
 on:
   workflow_dispatch:
@@ -49,6 +49,10 @@ jobs:
             sed -i "1i #include <linux/uaccess.h>" hook/syscall_event_bridge.c
             sed -i "1i #define untagged_addr(addr) (addr)" hook/syscall_event_bridge.c
             head -3 hook/syscall_event_bridge.c
+          fi
+          if [ -f hook/arm64/patch_memory.c ]; then
+            printf '#include <linux/mm.h>\n#include <asm/pgtable.h>\ntypedef pgd_t p4d_t;\n#define p4d_offset(pgd, addr) (pgd)\n#define p4d_none(x) pgd_none(*(x))\n#define p4d_bad(x) pgd_bad(*(x))\n#define __pte_to_phys(pte) (pte_val(pte) & PHYS_MASK)\n#define copy_to_kernel_nofault(dst, src, size) probe_kernel_write(dst, src, size)\n#define __flush_icache_range flush_icache_range\n' | cat - hook/arm64/patch_memory.c > /tmp/pm && mv /tmp/pm hook/arm64/patch_memory.c
+            head -12 hook/arm64/patch_memory.c
           fi
           if [ -f hook/lsm_hook.c ]; then
             sed -i "s/hlist_for_each_entry/list_for_each_entry/g; s/hlist_entry(/list_entry(/g; s/struct hlist_head/struct list_head/g; s/struct hlist_node/struct list_head/g" hook/lsm_hook.c hook/lsm_hook.h
