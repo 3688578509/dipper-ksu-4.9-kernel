@@ -1,4 +1,4 @@
-name: Build dipper SukiSU kernel v13
+name: Build dipper SukiSU kernel v14
 
 on:
   workflow_dispatch:
@@ -58,6 +58,7 @@ jobs:
       - name: Add 4.9 compat headers
         run: |
           cd kernel
+          mkdir -p include/linux/sched
           mk() { f=include/linux/$1; if [ ! -f "$f" ]; then printf "%s\n" "$2" "$3" "$4" > "$f"; fi; }
           mk compiler_types.h "#ifndef _LINUX_COMPILER_TYPES_H" "#define _LINUX_COMPILER_TYPES_H" "#include <linux/compiler.h>"
           printf "#endif\n" >> include/linux/compiler_types.h
@@ -71,7 +72,8 @@ jobs:
           printf "#endif\n" >> include/linux/set_memory.h
           mk umh.h "#ifndef _LINUX_UMH_H" "#define _LINUX_UMH_H" "#include <linux/kmod.h>"
           printf "#endif\n" >> include/linux/umh.h
-          ls include/linux/compiler_types.h include/linux/minmax.h include/linux/build_bug.h include/linux/pgtable.h include/linux/set_memory.h include/linux/umh.h
+          if [ ! -f include/linux/sched/task_stack.h ]; then printf "#ifndef _LINUX_SCHED_TASK_STACK_H\n#define _LINUX_SCHED_TASK_STACK_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/task_stack.h; fi
+          ls include/linux/pgtable.h include/linux/sched/task_stack.h
 
       - name: Build kernel with GCC
         run: |
