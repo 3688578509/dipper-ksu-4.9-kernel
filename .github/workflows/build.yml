@@ -1,0 +1,65 @@
+name: Build dipper SukiSU kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential flex libssl-dev libelf-dev \
+            zip unzip cpio python3 python-is-python3 git curl \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+
+      - name: Clone Xiaomi kernel source (dipper-q-oss / 4.9.186)
+        run: |
+          git clone --depth 1 -b dipper-q-oss \
+            https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git kernel
+
+      - name: Clone clang (r416183b)
+        run: |
+          git clone --depth 1 -b lineage-20.0 \
+            https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git clang
+
+      - name: Apply SukiSU Ultra patch (nongki)
+        run: |
+          cd kernel
+          curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" | bash -s nongki
+
+      - name: Build kernel
+        run: |
+          export PATH="$PWD/clang/bin:$PATH"
+          clang --version
+          cd kernel
+          make O=out ARCH=arm64 SUBARCH=arm64 \
+            CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            dipper_user_defconfig
+          make -j$(nproc) O=out ARCH=arm64 SUBARCH=arm64 \
+            CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            Image.gz-dtb
+
+      - name: Package AnyKernel3
+        run: |
+          git clone --depth 1 https://github.com/osm0sis/AnyKernel3.git ak3
+          rm -rf ak3/.git
+          cp kernel/out/arch/arm64/boot/Image.gz-dtb ak3/ 2>/dev/null \
+            || cp kernel/out/arch/arm64/boot/Image.gz ak3/
+          sed -i 's/^kernel.string=.*/kernel.string=dipper SukiSU (MIUI 12.5)/' ak3/anykernel.sh
+          sed -i 's/^device.name1=.*/device.name1=dipper/' ak3/anykernel.sh
+          sed -i 's#^block=.*#block=/dev/block/bootdevice/by-name/boot;#' ak3/anykernel.sh
+          cd ak3 && zip -r9 ../dipper-sukisu-anykernel.zip *
+
+      - name: Upload build result
+        uses: actions/upload-artifact@v4
+        with:
+          name: dipper-sukisu
+          path: |
+            dipper-sukisu-anykernel.zip
+            kernel/out/arch/arm64/boot/Image.gz-dtb
