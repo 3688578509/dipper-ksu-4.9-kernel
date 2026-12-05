@@ -1,4 +1,4 @@
-name: Build dipper KernelSU kernel v23
+name: Build dipper KernelSU kernel v24
 
 on:
   workflow_dispatch:
@@ -85,7 +85,9 @@ jobs:
           mk umh.h "#ifndef _LINUX_UMH_H" "#define _LINUX_UMH_H" "#include <linux/kmod.h>"
           printf "#endif\n" >> include/linux/umh.h
           if [ ! -f include/linux/sched/task_stack.h ]; then printf "#ifndef _LINUX_SCHED_TASK_STACK_H\n#define _LINUX_SCHED_TASK_STACK_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/task_stack.h; fi
-                    if [ ! -f include/linux/sched/signal.h ]; then printf "#ifndef _LINUX_SCHED_SIGNAL_H\n#define _LINUX_SCHED_SIGNAL_H\n#include <linux/signal.h>\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/signal.h; fi
+                    if [ ! -f include/linux/sched/task.h ]; then printf "#ifndef _LINUX_SCHED_TASK_H\n#define _LINUX_SCHED_TASK_H\n#include <linux/sched.h>\n#include <linux/signal.h>\n#endif\n" > include/linux/sched/task.h; fi
+          if [ ! -f include/linux/sched/sched.h ]; then printf "#ifndef _LINUX_SCHED_SCHED_H\n#define _LINUX_SCHED_SCHED_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/sched.h; fi
+          if [ ! -f include/linux/sched/signal.h ]; then printf "#ifndef _LINUX_SCHED_SIGNAL_H\n#define _LINUX_SCHED_SIGNAL_H\n#include <linux/signal.h>\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/signal.h; fi
           if [ ! -f include/linux/sched/mm.h ]; then printf "#ifndef _LINUX_SCHED_MM_H\n#define _LINUX_SCHED_MM_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/mm.h; fi
           ls include/linux/pgtable.h include/linux/sched/task_stack.h include/linux/sched/signal.h include/linux/sched/mm.h
 
