@@ -1,4 +1,4 @@
-name: Build dipper KernelSU kernel v26
+name: Build dipper KernelSU 0.9.5 kernel v27
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
           git config --global http.version HTTP/1.1
           git config --global http.postBuffer 524288000
 
-      - name: Clone Xiaomi kernel source (dipper-q-oss / 4.9.186)
+      - name: Clone Xiaomi kernel source
         run: |
           for i in 1 2 3; do
             git clone --depth 1 -b dipper-q-oss \
@@ -30,37 +30,27 @@ jobs:
           done
           test -d kernel/.git
 
-      - name: Clone KernelSU driver
+      - name: Clone KernelSU v0.9.5
         run: |
           for i in 1 2 3; do
-            git clone --depth 1 https://github.com/tiann/KernelSU.git ksu && break
+            git clone --depth 1 -b v0.9.5 https://github.com/tiann/KernelSU.git ksu && break
             sleep 10
           done
           test -d ksu/kernel
-          cat ksu/kernel/Kconfig | head -20
+          ls ksu/kernel | head -20
 
       - name: Patch driver for kernel 4.9
         run: |
           cd ksu/kernel
-          printf 'struct pt_regs;\ntypedef long (*syscall_fn_t)(struct pt_regs *);\n' | cat - hook/syscall_hook.h > /tmp/h && mv /tmp/h hook/syscall_hook.h
-          printf '#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif\n' | cat - core/init.c > /tmp/i && mv /tmp/i core/init.c
-          grep -rl "nofault" . | xargs -r sed -i "s/strncpy_from_user_nofault/strncpy_from_user/g; s/copy_from_user_nofault/copy_from_user/g"
-          if [ -f hook/syscall_event_bridge.c ]; then
-            sed -i "1i #include <linux/uaccess.h>" hook/syscall_event_bridge.c
-            sed -i "1i #define untagged_addr(addr) (addr)" hook/syscall_event_bridge.c
-            head -3 hook/syscall_event_bridge.c
+          if [ -f hook/syscall_hook.h ]; then
+            printf 'struct pt_regs;\ntypedef long (*syscall_fn_t)(struct pt_regs *);\n' | cat - hook/syscall_hook.h > /tmp/h && mv /tmp/h hook/syscall_hook.h
           fi
-          if [ -f hook/arm64/patch_memory.c ]; then
-            printf '#include <linux/mm.h>\n#include <asm/pgtable.h>\ntypedef pgd_t p4d_t;\n#define p4d_offset(pgd, addr) (pgd)\n#define p4d_none(x) pgd_none(x)\n#define p4d_bad(x) pgd_bad(x)\n#define __pte_to_phys(pte) (pte_val(pte) & PHYS_MASK)\n#define copy_to_kernel_nofault(dst, src, size) probe_kernel_write(dst, src, size)\n#define __flush_icache_range flush_icache_range\n' | cat - hook/arm64/patch_memory.c > /tmp/pm && mv /tmp/pm hook/arm64/patch_memory.c
-            head -12 hook/arm64/patch_memory.c
+          if [ -f core/init.c ]; then
+            printf '#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif\n' | cat - core/init.c > /tmp/i && mv /tmp/i core/init.c
           fi
-          if [ -f hook/lsm_hook.c ]; then
-            sed -i "s/hlist_for_each_entry/list_for_each_entry/g; s/hlist_entry(/list_entry(/g; s/struct hlist_head/struct list_head/g; s/struct hlist_node/struct list_head/g" hook/lsm_hook.c hook/lsm_hook.h
-            sed -i "s/hook->list\.list\.pprev/hook->list.list.prev/g; s/head->first/head->next/g" hook/lsm_hook.c
-            sed -i "s#hook->list.list.prev = &head->next;#hook->list.list.prev = NULL;#" hook/lsm_hook.c
-            sed -i "/hook->list\.lsm/d" hook/lsm_hook.c
-            grep -n "hlist\|pprev\|->lsm" hook/lsm_hook.c | head -10 || true
-          fi
+          grep -rl "nofault" . 2>/dev/null | xargs -r sed -i "s/strncpy_from_user_nofault/strncpy_from_user/g; s/copy_from_user_nofault/copy_from_user/g" || true
+          echo "--- patched ---"
+          ls
 
       - name: Integrate KernelSU driver
         run: |
@@ -76,24 +66,16 @@ jobs:
           cd kernel
           mkdir -p include/linux/sched
           mk() { f=include/linux/$1; if [ ! -f "$f" ]; then printf "%s\n" "$2" "$3" "$4" > "$f"; fi; }
-          mk compiler_types.h "#ifndef _LINUX_COMPILER_TYPES_H" "#define _LINUX_COMPILER_TYPES_H" "#include <linux/compiler.h>"
-          printf "#endif\n" >> include/linux/compiler_types.h
-          mk minmax.h "#ifndef _LINUX_MINMAX_H" "#define _LINUX_MINMAX_H" "#include <linux/kernel.h>"
-          printf "#endif\n" >> include/linux/minmax.h
-          mk build_bug.h "#ifndef _LINUX_BUILD_BUG_H" "#define _LINUX_BUILD_BUG_H" "#include <linux/bug.h>"
-          printf "#endif\n" >> include/linux/build_bug.h
-          mk pgtable.h "#ifndef _LINUX_PGTABLE_H" "#define _LINUX_PGTABLE_H" "#include <asm/pgtable.h>"
-          printf "#endif\n" >> include/linux/pgtable.h
-          mk set_memory.h "#ifndef _LINUX_SET_MEMORY_H" "#define _LINUX_SET_MEMORY_H" "#include <asm/set_memory.h>"
-          printf "#endif\n" >> include/linux/set_memory.h
-          mk umh.h "#ifndef _LINUX_UMH_H" "#define _LINUX_UMH_H" "#include <linux/kmod.h>"
-          printf "#endif\n" >> include/linux/umh.h
-          if [ ! -f include/linux/sched/task_stack.h ]; then printf "#ifndef _LINUX_SCHED_TASK_STACK_H\n#define _LINUX_SCHED_TASK_STACK_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/task_stack.h; fi
-                    if [ ! -f include/linux/sched/task.h ]; then printf "#ifndef _LINUX_SCHED_TASK_H\n#define _LINUX_SCHED_TASK_H\n#include <linux/sched.h>\n#include <linux/signal.h>\n#endif\n" > include/linux/sched/task.h; fi
-          if [ ! -f include/linux/sched/sched.h ]; then printf "#ifndef _LINUX_SCHED_SCHED_H\n#define _LINUX_SCHED_SCHED_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/sched.h; fi
-          if [ ! -f include/linux/sched/signal.h ]; then printf "#ifndef _LINUX_SCHED_SIGNAL_H\n#define _LINUX_SCHED_SIGNAL_H\n#include <linux/signal.h>\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/signal.h; fi
-          if [ ! -f include/linux/sched/mm.h ]; then printf "#ifndef _LINUX_SCHED_MM_H\n#define _LINUX_SCHED_MM_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/mm.h; fi
-          ls include/linux/pgtable.h include/linux/sched/task_stack.h include/linux/sched/signal.h include/linux/sched/mm.h
+          mk compiler_types.h "#ifndef _LINUX_COMPILER_TYPES_H" "#define _LINUX_COMPILER_TYPES_H" "#include <linux/compiler.h>" ; printf "#endif\n" >> include/linux/compiler_types.h
+          mk minmax.h "#ifndef _LINUX_MINMAX_H" "#define _LINUX_MINMAX_H" "#include <linux/kernel.h>" ; printf "#endif\n" >> include/linux/minmax.h
+          mk build_bug.h "#ifndef _LINUX_BUILD_BUG_H" "#define _LINUX_BUILD_BUG_H" "#include <linux/bug.h>" ; printf "#endif\n" >> include/linux/build_bug.h
+          mk pgtable.h "#ifndef _LINUX_PGTABLE_H" "#define _LINUX_PGTABLE_H" "#include <asm/pgtable.h>" ; printf "#endif\n" >> include/linux/pgtable.h
+          mk set_memory.h "#ifndef _LINUX_SET_MEMORY_H" "#define _LINUX_SET_MEMORY_H" "#include <asm/set_memory.h>" ; printf "#endif\n" >> include/linux/set_memory.h
+          mk umh.h "#ifndef _LINUX_UMH_H" "#define _LINUX_UMH_H" "#include <linux/kmod.h>" ; printf "#endif\n" >> include/linux/umh.h
+          [ -f include/linux/sched/task_stack.h ] || printf "#ifndef _LINUX_SCHED_TASK_STACK_H\n#define _LINUX_SCHED_TASK_STACK_H\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/task_stack.h
+          [ -f include/linux/sched/signal.h ] || printf "#ifndef _LINUX_SCHED_SIGNAL_H\n#define _LINUX_SCHED_SIGNAL_H\n#include <linux/signal.h>\n#include <linux/sched.h>\n#endif\n" > include/linux/sched/signal.h
+          [ -f include/linux/sched/task.h ] || printf "#ifndef _LINUX_SCHED_TASK_H\n#define _LINUX_SCHED_TASK_H\n#include <linux/sched.h>\n#include <linux/signal.h>\n#endif\n" > include/linux/sched/task.h
+          ls include/linux/pgtable.h include/linux/sched/signal.h
 
       - name: Build kernel with GCC
         run: |
@@ -102,7 +84,6 @@ jobs:
           make O=out ARCH=arm64 SUBARCH=arm64 $MK dipper_user_defconfig
           ./scripts/config --file out/.config -e KPROBES -e KSU
           make O=out ARCH=arm64 SUBARCH=arm64 $MK olddefconfig
-          echo "--- config check ---"
           grep -E '^CONFIG_(KSU|KPROBES)=' out/.config || (echo "KSU NOT ENABLED"; exit 1)
           make -j$(nproc) O=out ARCH=arm64 SUBARCH=arm64 $MK Image.gz-dtb
 
@@ -110,12 +91,10 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/osm0sis/AnyKernel3.git ak3
           rm -rf ak3/.git
-          cp kernel/out/arch/arm64/boot/Image.gz-dtb ak3/ 2>/dev/null \
-            || cp kernel/out/arch/arm64/boot/Image.gz ak3/
-          sed -i 's/^kernel.string=.*/kernel.string=dipper KernelSU (MIUI 12.5)/' ak3/anykernel.sh
+          cp kernel/out/arch/arm64/boot/Image.gz-dtb ak3/
+          sed -i 's/^kernel.string=.*/kernel.string=dipper KernelSU 0.9.5 (MIUI 12.5)/' ak3/anykernel.sh
           sed -i 's/^device.name.*=.*/device.name1=dipper/' ak3/anykernel.sh
           sed -i 's#^BLOCK=.*#BLOCK=/dev/block/bootdevice/by-name/boot;#' ak3/anykernel.sh
-          grep -E '^(device.name1|BLOCK|kernel.string)' ak3/anykernel.sh
           cd ak3 && zip -r9 ../dipper-ksu-anykernel.zip *
 
       - name: Upload build result
