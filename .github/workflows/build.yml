@@ -41,12 +41,13 @@ jobs:
       - name: Patch driver for kernel 4.9
         run: |
           cd sukisu/kernel
-          sed -i '1i struct pt_regs;\ntypedef void (*syscall_fn_t)(struct pt_regs *);' hook/syscall_hook.h
-          sed -i '1i #ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif' core/init.c
+          printf 'struct pt_regs;\ntypedef void (*syscall_fn_t)(struct pt_regs *);\n' | cat - hook/syscall_hook.h > /tmp/h && mv /tmp/h hook/syscall_hook.h
+          printf '#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif\n' | cat - core/init.c > /tmp/i && mv /tmp/i core/init.c
           head -3 hook/syscall_hook.h
-          head -3 core/init.c
+          head -4 core/init.c
 
-      - name: Integrate KernelSU driver        run: |
+      - name: Integrate KernelSU driver
+        run: |
           cd kernel
           ln -sf ../../sukisu/kernel drivers/kernelsu
           grep -q "kernelsu" drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
