@@ -1,4 +1,4 @@
-name: Build dipper SukiSU kernel v3
+name: Build dipper SukiSU kernel v4
 
 on:
   workflow_dispatch:
@@ -54,6 +54,13 @@ jobs:
           echo 'CONFIG_KSU=y' >> arch/arm64/configs/dipper_user_defconfig
           echo 'CONFIG_KSU_SUSFS=y' >> arch/arm64/configs/dipper_user_defconfig 2>/dev/null || true
           grep -n "kernelsu" drivers/Makefile drivers/Kconfig
+
+      - name: Tweak defconfig for clang
+        run: |
+          cd kernel
+          sed -i 's/^CONFIG_CC_STACKPROTECTOR_STRONG=y/# CONFIG_CC_STACKPROTECTOR_STRONG is not set/' arch/arm64/configs/dipper_user_defconfig
+          echo '# CONFIG_CC_STACKPROTECTOR_STRONG is not set' >> arch/arm64/configs/dipper_user_defconfig
+          grep -n STACKPROTECTOR arch/arm64/configs/dipper_user_defconfig || true
 
       - name: Build kernel
         run: |
