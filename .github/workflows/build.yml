@@ -1,4 +1,4 @@
-name: Build dipper SukiSU kernel v5
+name: Build dipper SukiSU kernel v6
 
 on:
   workflow_dispatch:
@@ -50,10 +50,10 @@ jobs:
         run: |
           cd kernel
           make O=out ARCH=arm64 SUBARCH=arm64 \
-            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-fcommon" \
             dipper_user_defconfig
           make -j$(nproc) O=out ARCH=arm64 SUBARCH=arm64 \
-            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS="-fcommon" \
             Image.gz-dtb
 
       - name: Package AnyKernel3
