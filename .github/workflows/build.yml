@@ -1,4 +1,4 @@
-name: Build dipper SukiSU kernel v9
+name: Build dipper SukiSU kernel v10
 
 on:
   workflow_dispatch:
@@ -37,14 +37,6 @@ jobs:
             sleep 10
           done
           test -d sukisu/kernel
-
-      - name: Patch driver for kernel 4.9
-        run: |
-          cd sukisu/kernel
-          printf 'struct pt_regs;\ntypedef void (*syscall_fn_t)(struct pt_regs *);\n' | cat - hook/syscall_hook.h > /tmp/h && mv /tmp/h hook/syscall_hook.h
-          printf '#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif\n' | cat - core/init.c > /tmp/i && mv /tmp/i core/init.c
-          head -3 hook/syscall_hook.h
-          head -4 core/init.c
 
       - name: Integrate KernelSU driver
         run: |
