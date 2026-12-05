@@ -1,4 +1,4 @@
-name: Build dipper SukiSU kernel v8
+name: Build dipper SukiSU kernel v9
 
 on:
   workflow_dispatch:
@@ -33,13 +33,20 @@ jobs:
       - name: Clone SukiSU driver
         run: |
           for i in 1 2 3; do
-            git clone --depth 1 https://github.com/SukiSU-Nova/SukiSU-Nova.git sukisu && break
+            git clone --depth 1 -b builtin https://github.com/SukiSU-Nova/SukiSU-Nova.git sukisu && break
             sleep 10
           done
           test -d sukisu/kernel
 
-      - name: Integrate KernelSU driver
+      - name: Patch driver for kernel 4.9
         run: |
+          cd sukisu/kernel
+          sed -i '1i struct pt_regs;\ntypedef void (*syscall_fn_t)(struct pt_regs *);' hook/syscall_hook.h
+          sed -i '1i #ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif' core/init.c
+          head -3 hook/syscall_hook.h
+          head -3 core/init.c
+
+      - name: Integrate KernelSU driver        run: |
           cd kernel
           ln -sf ../../sukisu/kernel drivers/kernelsu
           grep -q "kernelsu" drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
