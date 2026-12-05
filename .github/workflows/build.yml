@@ -1,4 +1,4 @@
-name: Build dipper SukiSU kernel
+name: Build dipper SukiSU kernel v2
 
 on:
   workflow_dispatch:
@@ -16,20 +16,44 @@ jobs:
             zip unzip cpio python3 python-is-python3 git curl \
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
 
+      - name: Git tuning
+        run: |
+          git config --global http.version HTTP/1.1
+          git config --global http.postBuffer 524288000
+          git config --global core.compression 0
+
       - name: Clone Xiaomi kernel source (dipper-q-oss / 4.9.186)
         run: |
-          git clone --depth 1 -b dipper-q-oss \
-            https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git kernel
+          for i in 1 2 3; do
+            git clone --depth 1 -b dipper-q-oss \
+              https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git kernel && break
+            sleep 10
+          done
+          test -d kernel/.git
+
+      - name: Clone SukiSU driver (GitHub mirror)
+        run: |
+          for i in 1 2 3; do
+            git clone --depth 1 https://github.com/SukiSU-Nova/SukiSU-Nova.git sukisu && break
+            sleep 10
+          done
+          test -d sukisu/kernel
+          ls sukisu/kernel | head
 
       - name: Clone clang (r416183b)
         run: |
           git clone --depth 1 -b lineage-20.0 \
             https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git clang
 
-      - name: Apply SukiSU Ultra patch (nongki)
+      - name: Integrate KernelSU driver
         run: |
           cd kernel
-          curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" | bash -s nongki
+          ln -sf ../sukisu/kernel drivers/kernelsu
+          grep -q "kernelsu" drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
+          grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+          echo 'CONFIG_KSU=y' >> arch/arm64/configs/dipper_user_defconfig
+          echo 'CONFIG_KSU_SUSFS=y' >> arch/arm64/configs/dipper_user_defconfig 2>/dev/null || true
+          grep -n "kernelsu" drivers/Makefile drivers/Kconfig
 
       - name: Build kernel
         run: |
