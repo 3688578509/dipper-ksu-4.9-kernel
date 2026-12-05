@@ -1,4 +1,4 @@
-name: Build dipper SukiSU kernel v12
+name: Build dipper SukiSU kernel v13
 
 on:
   workflow_dispatch:
@@ -58,16 +58,20 @@ jobs:
       - name: Add 4.9 compat headers
         run: |
           cd kernel
-          if [ ! -f include/linux/compiler_types.h ]; then
-            printf '#ifndef _LINUX_COMPILER_TYPES_H\n#define _LINUX_COMPILER_TYPES_H\n#include <linux/compiler.h>\n#endif\n' > include/linux/compiler_types.h
-          fi
-          if [ ! -f include/linux/minmax.h ]; then
-            printf '#ifndef _LINUX_MINMAX_H\n#define _LINUX_MINMAX_H\n#include <linux/kernel.h>\n#endif\n' > include/linux/minmax.h
-          fi
-          if [ ! -f include/linux/build_bug.h ]; then
-            printf '#ifndef _LINUX_BUILD_BUG_H\n#define _LINUX_BUILD_BUG_H\n#include <linux/bug.h>\n#endif\n' > include/linux/build_bug.h
-          fi
-          ls -l include/linux/compiler_types.h include/linux/minmax.h include/linux/build_bug.h
+          mk() { f=include/linux/$1; if [ ! -f "$f" ]; then printf "%s\n" "$2" "$3" "$4" > "$f"; fi; }
+          mk compiler_types.h "#ifndef _LINUX_COMPILER_TYPES_H" "#define _LINUX_COMPILER_TYPES_H" "#include <linux/compiler.h>"
+          printf "#endif\n" >> include/linux/compiler_types.h
+          mk minmax.h "#ifndef _LINUX_MINMAX_H" "#define _LINUX_MINMAX_H" "#include <linux/kernel.h>"
+          printf "#endif\n" >> include/linux/minmax.h
+          mk build_bug.h "#ifndef _LINUX_BUILD_BUG_H" "#define _LINUX_BUILD_BUG_H" "#include <linux/bug.h>"
+          printf "#endif\n" >> include/linux/build_bug.h
+          mk pgtable.h "#ifndef _LINUX_PGTABLE_H" "#define _LINUX_PGTABLE_H" "#include <asm/pgtable.h>"
+          printf "#endif\n" >> include/linux/pgtable.h
+          mk set_memory.h "#ifndef _LINUX_SET_MEMORY_H" "#define _LINUX_SET_MEMORY_H" "#include <asm/set_memory.h>"
+          printf "#endif\n" >> include/linux/set_memory.h
+          mk umh.h "#ifndef _LINUX_UMH_H" "#define _LINUX_UMH_H" "#include <linux/kmod.h>"
+          printf "#endif\n" >> include/linux/umh.h
+          ls include/linux/compiler_types.h include/linux/minmax.h include/linux/build_bug.h include/linux/pgtable.h include/linux/set_memory.h include/linux/umh.h
 
       - name: Build kernel with GCC
         run: |
