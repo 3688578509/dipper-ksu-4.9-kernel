@@ -1,4 +1,4 @@
-name: Build dipper KernelSU kernel v19
+name: Build dipper KernelSU kernel v20
 
 on:
   workflow_dispatch:
@@ -45,8 +45,12 @@ jobs:
           printf 'struct pt_regs;\ntypedef long (*syscall_fn_t)(struct pt_regs *);\n' | cat - hook/syscall_hook.h > /tmp/h && mv /tmp/h hook/syscall_hook.h
           printf '#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif\n' | cat - core/init.c > /tmp/i && mv /tmp/i core/init.c
           grep -rl "nofault" . | xargs -r sed -i "s/strncpy_from_user_nofault/strncpy_from_user/g; s/copy_from_user_nofault/copy_from_user/g"
-          head -3 hook/syscall_hook.h
-          head -3 core/init.c
+          if [ -f hook/lsm_hook.c ]; then
+            sed -i "s/hlist_for_each_entry/list_for_each_entry/g; s/hlist_entry(/list_entry(/g; s/struct hlist_head/struct list_head/g; s/struct hlist_node/struct list_head/g" hook/lsm_hook.c hook/lsm_hook.h
+            sed -i "s/hook->list\.list\.pprev/hook->list.list.prev/g; s/head->first/head->next/g" hook/lsm_hook.c
+            sed -i "/hook->list\.lsm/d" hook/lsm_hook.c
+            grep -n "hlist\|pprev\|->lsm" hook/lsm_hook.c | head -10 || true
+          fi
 
       - name: Integrate KernelSU driver
         run: |
