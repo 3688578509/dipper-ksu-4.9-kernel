@@ -1,4 +1,4 @@
-name: Build dipper SukiSU kernel v14
+name: Build dipper SukiSU kernel v15
 
 on:
   workflow_dispatch:
@@ -43,8 +43,8 @@ jobs:
           cd sukisu/kernel
           printf 'struct pt_regs;\ntypedef void (*syscall_fn_t)(struct pt_regs *);\n' | cat - hook/syscall_hook.h > /tmp/h && mv /tmp/h hook/syscall_hook.h
           printf '#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif\n' | cat - core/init.c > /tmp/i && mv /tmp/i core/init.c
-          head -2 hook/syscall_hook.h
-          head -3 core/init.c
+          grep -rl "copy_from_user_nofault" . | xargs -r sed -i "s/strncpy_from_user_nofault/strncpy_from_user/g; s/copy_from_user_nofault/copy_from_user/g"
+          grep -rn "nofault" . | head -10 || true
 
       - name: Integrate KernelSU driver
         run: |
