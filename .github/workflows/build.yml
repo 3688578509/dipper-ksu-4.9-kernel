@@ -1,4 +1,4 @@
-name: Build dipper KernelSU kernel v17
+name: Build dipper KernelSU kernel v18
 
 on:
   workflow_dispatch:
@@ -38,6 +38,15 @@ jobs:
           done
           test -d ksu/kernel
           cat ksu/kernel/Kconfig | head -20
+
+      - name: Patch driver for kernel 4.9
+        run: |
+          cd ksu/kernel
+          printf 'struct pt_regs;\ntypedef long (*syscall_fn_t)(struct pt_regs *);\n' | cat - hook/syscall_hook.h > /tmp/h && mv /tmp/h hook/syscall_hook.h
+          printf '#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(x)\n#endif\n' | cat - core/init.c > /tmp/i && mv /tmp/i core/init.c
+          grep -rl "nofault" . | xargs -r sed -i "s/strncpy_from_user_nofault/strncpy_from_user/g; s/copy_from_user_nofault/copy_from_user/g"
+          head -3 hook/syscall_hook.h
+          head -3 core/init.c
 
       - name: Integrate KernelSU driver
         run: |
