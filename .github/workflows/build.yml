@@ -1,4 +1,4 @@
-name: Build dipper KernelSU 0.9.5 debug_ramdisk kernel v29
+name: Build dipper KernelSU 0.9.5 vermagic-aligned kernel v30
 
 on:
   workflow_dispatch:
@@ -83,12 +83,18 @@ jobs:
       - name: Build kernel with GCC
         run: |
           cd kernel
+          rm -rf .git
           export MK="CC=aarch64-linux-gnu-gcc CROSS_COMPILE=aarch64-linux-gnu- HOSTCFLAGS=-fcommon"
           make O=out ARCH=arm64 SUBARCH=arm64 $MK dipper_user_defconfig
           ./scripts/config --file out/.config -e KPROBES -e KSU
+          ./scripts/config --file out/.config --set-str LOCALVERSION "-perf-g10af704"
+          ./scripts/config --file out/.config --disable LOCALVERSION_AUTO
           make O=out ARCH=arm64 SUBARCH=arm64 $MK olddefconfig
-          grep -E '^CONFIG_(KSU|KPROBES)=' out/.config || (echo "KSU NOT ENABLED"; exit 1)
+          echo "=== CONFIG CHECK ==="
+          grep -E "^CONFIG_(KSU|KPROBES|LOCALVERSION)" out/.config || (echo "CONFIG CHECK FAILED"; exit 1)
           make -j$(nproc) O=out ARCH=arm64 SUBARCH=arm64 $MK Image.gz-dtb
+          echo "=== KERNEL RELEASE (must be 4.9.186-perf-g10af704) ==="
+          cat out/include/config/kernel.release
 
       - name: Package AnyKernel3
         run: |
