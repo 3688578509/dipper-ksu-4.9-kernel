@@ -106,6 +106,17 @@ jobs:
           sed -i 's#^BLOCK=.*#BLOCK=/dev/block/bootdevice/by-name/boot;#' ak3/anykernel.sh
           cd ak3 && zip -r9 ../dipper-ksu-anykernel.zip *
 
+      - name: Collect symbol files
+        run: |
+          cd kernel
+          cp out/vmlinux vmlinux 2>/dev/null || true
+          cp out/System.map System.map 2>/dev/null || true
+          cp out/Module.symvers Module.symvers 2>/dev/null || true
+          echo "=== kernel.release ==="
+          cat out/include/config/kernel.release
+          echo "=== crc module_layout ==="
+          grep -E "(__crc_module_layout|module_layout)" System.map 2>/dev/null | head -3 || true
+
       - name: Upload build result
         uses: actions/upload-artifact@v4
         with:
@@ -113,3 +124,7 @@ jobs:
           path: |
             dipper-ksu-anykernel.zip
             kernel/out/arch/arm64/boot/Image.gz-dtb
+            kernel/vmlinux
+            kernel/System.map
+            kernel/Module.symvers
+
