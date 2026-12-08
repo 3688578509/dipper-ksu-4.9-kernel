@@ -117,6 +117,14 @@ jobs:
           echo "=== crc module_layout ==="
           grep -E "(__crc_module_layout|module_layout)" System.map 2>/dev/null | head -3 || true
 
+      - name: Analyze symbol CRCs
+        run: |
+          cd kernel
+          echo "=== OUR module_layout CRC (from Module.symvers) ==="
+          grep -E "module_layout" Module.symvers | head -5 || echo "no symvers"
+          echo "=== first 10 exported symbols ==="
+          head -10 Module.symvers || true
+
       - name: Upload build result
         uses: actions/upload-artifact@v4
         with:
